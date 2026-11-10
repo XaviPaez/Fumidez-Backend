@@ -1,0 +1,2 @@
+ALTER TABLE compra_producto
+ADD COLUMN IF NOT EXISTS forma_pago VARCHAR(30);

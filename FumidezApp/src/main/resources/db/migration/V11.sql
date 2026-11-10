@@ -1,0 +1,3 @@
+ALTER TABLE compra_producto
+ADD COLUMN IF NOT EXISTS id_orden INTEGER;
+
