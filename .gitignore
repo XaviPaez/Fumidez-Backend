@@ -6,7 +6,8 @@
 **/build/
 **/.gradle/
 **/.vite/
-**/storage/
+/storage/
+/FumidezApp/storage/
 **/uploads/
 **/.idea/
 **/.vscode/

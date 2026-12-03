@@ -132,6 +132,20 @@ public class PuntoControlRest {
                                     sucursalId
                             );
 
+            /*
+             * Si la sucursal no tiene configuración propia,
+             * se utilizan los puntos generales del cliente,
+             * igual que en la consulta por orden.
+             */
+            if (puntos.isEmpty()) {
+
+                puntos =
+                        puntoControlRepository
+                                .findByClienteIdAndSucursalIdIsNullAndActivoTrueOrderByNumeroPuntoAsc(
+                                        clienteId
+                                );
+            }
+
         } else {
 
             puntos =
