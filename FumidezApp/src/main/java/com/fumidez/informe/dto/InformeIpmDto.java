@@ -23,6 +23,8 @@ public class InformeIpmDto {
     private String frecuencia;
     private BigDecimal precio;
     private String tiempo;
+    private byte[] firmaCliente;
+    private byte[] firmaTecnico;
 
     private OrdenDto ordenDto;
     private List<FormularioIpmDto> formularioIpmDtos;

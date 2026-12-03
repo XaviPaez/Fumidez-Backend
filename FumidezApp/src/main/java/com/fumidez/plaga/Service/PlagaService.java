@@ -90,4 +90,43 @@ public class PlagaService {
 
     }
 
+
+    /*
+     * Reemplaza las plagas de un informe de forma segura
+     * para el inventario: primero devuelve el stock de
+     * las cantidades anteriores y luego descuenta las nuevas.
+     */
+    public void reemplazarPlagasDeInforme(
+            Integer informeId,
+            List<PlagaDto> plagasDto) {
+
+        List<Plaga> existentes =
+                plagaRepository.findByInformeId(informeId);
+
+        // 1. Devolver el stock de lo registrado antes
+        for (Plaga plaga : existentes) {
+
+            for (CantidadProductoPlaga cantidad :
+                    plaga.getCantidadProductoPlaga()) {
+
+                ProductoDto producto = new ProductoDto();
+
+                producto.setId(cantidad.getProductoId());
+
+                producto.setCantidad(cantidad.getCantidadProducto());
+
+                productoRestClient.devolverStock(producto);
+            }
+        }
+
+        // 2. Eliminar las plagas anteriores
+        plagaRepository.deleteAll(existentes);
+
+        plagaRepository.flush();
+
+        // 3. Guardar las nuevas (descuenta stock nuevamente)
+        if (plagasDto != null && !plagasDto.isEmpty()) {
+            guardarListaPlagas(plagasDto);
+        }
+    }
 }

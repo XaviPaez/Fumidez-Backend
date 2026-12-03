@@ -32,6 +32,10 @@ public class InformeIpmRest {
     private PlagasRestClient plagasRestClient;
     @Autowired
     private FormulariosRestClient formulariosRestClient;
+    @Autowired
+    private com.fumidez.plaga.Service.PlagaService plagaService;
+    @Autowired
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     @GetMapping
     public List<InformeIpm> findAll() {
@@ -59,6 +63,8 @@ public class InformeIpmRest {
                     informeIpmDto.setFrecuencia(informeIpm.getFrecuencia());
                     informeIpmDto.setPrecio(informeIpm.getPrecio());
                     informeIpmDto.setTiempo(informeIpm.getTiempo());
+                    informeIpmDto.setFirmaCliente(informeIpm.getFirmaCliente());
+                    informeIpmDto.setFirmaTecnico(informeIpm.getFirmaTecnico());
 
                     informeIpmDto.setOrdenDto(ordenDto);
                     informeIpmDto.setFormularioIpmDtos(formularioIpmDtos);
@@ -113,6 +119,8 @@ public class InformeIpmRest {
             informeIpmDto.setFrecuencia(informe.getFrecuencia());
             informeIpmDto.setPrecio(informe.getPrecio());
             informeIpmDto.setTiempo(informe.getTiempo());
+            informeIpmDto.setFirmaCliente(informe.getFirmaCliente());
+            informeIpmDto.setFirmaTecnico(informe.getFirmaTecnico());
 
             informeIpmDto.setOrdenDto(ordenDto);
             informeIpmDto.setFormularioIpmDtos(formularioIpmDtos);
@@ -232,4 +240,265 @@ public class InformeIpmRest {
                         ResponseEntity.notFound().build()
                 );
     }
+
+    // ============================================
+    // ACTUALIZACIÓN COMPLETA DEL INFORME
+    // ============================================
+
+    /*
+     * Actualiza todos los datos editables del informe:
+     * campos generales, procedimientos, sanitización
+     * y plagas (con ajuste correcto de inventario).
+     */
+    @PutMapping("/{id}/completo")
+    public ResponseEntity<Object> updateCompleto(
+            @PathVariable Integer id,
+            @RequestBody InformeIpmDto dto) {
+
+        Optional<InformeIpm> informeOpt =
+                informeIpmRepository.findById(id);
+
+        if (informeOpt.isEmpty()) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .build();
+        }
+
+        InformeIpm ipm = informeOpt.get();
+
+        // =================================================
+        // CAMPOS GENERALES
+        // =================================================
+
+        ipm.setNumFactura(dto.getNumFactura());
+        ipm.setObservacion(dto.getObservacion());
+        ipm.setRecomendaciones(dto.getRecomendaciones());
+        ipm.setFrecuencia(dto.getFrecuencia());
+        ipm.setPrecio(dto.getPrecio());
+        ipm.setTiempo(dto.getTiempo());
+
+        // =================================================
+        // PROCEDIMIENTOS (se reemplazan completos)
+        // =================================================
+
+        ipm.getProcediminetos().clear();
+
+        if (dto.getProcedimientoDtos() != null) {
+
+            for (ProcediminetoDto procedimientoDto :
+                    dto.getProcedimientoDtos()) {
+
+                if (procedimientoDto.getTipoProcedimiento()
+                        == null) {
+                    continue;
+                }
+
+                Procedimineto procedimiento =
+                        new Procedimineto();
+
+                procedimiento.setTipoProcedimiento(
+                        procedimientoDto.getTipoProcedimiento()
+                );
+
+                procedimiento.setInformeIpm(ipm);
+
+                ipm.getProcediminetos().add(procedimiento);
+            }
+        }
+
+        // =================================================
+        // SANITIZACIÓN CONFIDENCIAL
+        // =================================================
+
+        SanitizacionConfidencialDto sanitizacionDto =
+                dto.getSanitizacionConfidencialDto();
+
+        if (sanitizacionDto != null) {
+
+            SanitizacionConfidencial sanitizacion =
+                    ipm.getSanitizacionConfidencial();
+
+            if (sanitizacion == null) {
+
+                sanitizacion =
+                        new SanitizacionConfidencial();
+
+                sanitizacion.setInformeIpm(ipm);
+
+                ipm.setSanitizacionConfidencial(sanitizacion);
+            }
+
+            sanitizacion.setAreaInterna(
+                    sanitizacionDto.getAreaInterna()
+            );
+            sanitizacion.setAreaExterna(
+                    sanitizacionDto.getAreaExterna()
+            );
+            sanitizacion.setAreaOpc1(
+                    sanitizacionDto.getAreaOpc1()
+            );
+            sanitizacion.setAreaOpc2(
+                    sanitizacionDto.getAreaOpc2()
+            );
+            sanitizacion.setAreaNombreOpc1(
+                    sanitizacionDto.getAreaNombreOpc1()
+            );
+            sanitizacion.setAreaNombreOpc2(
+                    sanitizacionDto.getAreaNombreOpc2()
+            );
+        }
+
+        informeIpmRepository.save(ipm);
+
+        // =================================================
+        // PLAGAS (con ajuste correcto de inventario)
+        // =================================================
+
+        if (dto.getPlagaDtos() != null) {
+
+            List<com.fumidez.plaga.dto.PlagaDto> plagasLocales =
+                    dto.getPlagaDtos().stream()
+                            .filter(plagaDto ->
+                                    plagaDto.getTipoPlaga() != null
+                                            && !plagaDto.getTipoPlaga().isBlank()
+                            )
+                            .map(plagaDto -> {
+
+                                plagaDto.setInformeId(ipm.getId());
+                                plagaDto.setId(null);
+
+                                if (plagaDto
+                                        .getCantidadProductoPlaga()
+                                        != null) {
+
+                                    plagaDto.getCantidadProductoPlaga()
+                                            .forEach(cantidad ->
+                                                    cantidad.setId(null)
+                                            );
+                                }
+
+                                return objectMapper.convertValue(
+                                        plagaDto,
+                                        com.fumidez.plaga.dto.PlagaDto.class
+                                );
+                            })
+                            .toList();
+
+            plagaService.reemplazarPlagasDeInforme(
+                    ipm.getId(),
+                    plagasLocales
+            );
+        }
+
+        return ResponseEntity.ok().build();
+    }
+
+    // ============================================
+    // GUARDAR FIRMAS DEL INFORME (IN SITU)
+    // ============================================
+
+    public static class FirmaInformeRequest {
+        private String firma;
+
+        public String getFirma() {
+            return firma;
+        }
+
+        public void setFirma(String firma) {
+            this.firma = firma;
+        }
+    }
+
+    @PutMapping("/{id}/firma-cliente")
+    public ResponseEntity<String> guardarFirmaCliente(
+            @PathVariable Integer id,
+            @RequestBody FirmaInformeRequest request) {
+        return guardarFirma(id, request, true);
+    }
+
+    @PutMapping("/{id}/firma-tecnico")
+    public ResponseEntity<String> guardarFirmaTecnico(
+            @PathVariable Integer id,
+            @RequestBody FirmaInformeRequest request) {
+        return guardarFirma(id, request, false);
+    }
+
+    private ResponseEntity<String> guardarFirma(
+            Integer id,
+            FirmaInformeRequest request,
+            boolean esCliente) {
+
+        Optional<InformeIpm> informeOpt =
+                informeIpmRepository.findById(id);
+
+        if (informeOpt.isEmpty()) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body("Informe no encontrado");
+        }
+
+        String firma = request.getFirma();
+
+        if (firma == null || !firma.startsWith(
+                "data:image/png;base64,")) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("La firma debe ser una imagen PNG en Base64");
+        }
+
+        try {
+            String base64 = firma.substring(
+                    "data:image/png;base64,".length()
+            );
+
+            if (base64.length() > 1_400_000) {
+                return ResponseEntity
+                        .badRequest()
+                        .body("La firma es demasiado grande");
+            }
+
+            byte[] imagen = java.util.Base64
+                    .getDecoder()
+                    .decode(base64);
+
+            if (imagen.length < 8 ||
+                    imagen[0] != (byte) 0x89 ||
+                    imagen[1] != 0x50 ||
+                    imagen[2] != 0x4E ||
+                    imagen[3] != 0x47) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body("El archivo no es un PNG válido");
+            }
+
+            InformeIpm informe = informeOpt.get();
+
+            if (esCliente) {
+                informe.setFirmaCliente(imagen);
+                informe.setFechaFirmaCliente(
+                        java.time.LocalDateTime.now()
+                );
+            } else {
+                informe.setFirmaTecnico(imagen);
+                informe.setFechaFirmaTecnico(
+                        java.time.LocalDateTime.now()
+                );
+            }
+
+            informeIpmRepository.save(informe);
+
+            return ResponseEntity.ok(
+                    esCliente
+                            ? "Firma del cliente guardada correctamente"
+                            : "Firma del técnico guardada correctamente"
+            );
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("La firma contiene datos Base64 inválidos");
+        }
+    }
 }
+
