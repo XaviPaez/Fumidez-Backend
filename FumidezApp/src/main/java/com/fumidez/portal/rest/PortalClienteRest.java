@@ -13,6 +13,8 @@ import com.fumidez.OrdenTrabajo.client.UsuarioRestClient;
 import com.fumidez.OrdenTrabajo.db.OrdenTrabajo;
 import com.fumidez.OrdenTrabajo.dto.ServicioDto;
 import com.fumidez.OrdenTrabajo.repository.OrdenRepository;
+import com.fumidez.OrdenTrabajo.db.AgendaTrabajo;
+import com.fumidez.OrdenTrabajo.repository.AgendaTrabajoRepository;
 
 import com.fumidez.Usuarios.db.Usuario;
 import com.fumidez.Usuarios.repository.UsuarioRepository;
@@ -31,6 +33,7 @@ import com.fumidez.portal.dto.PortalFacturaArchivoDto;
 import com.fumidez.portal.dto.PortalFacturaDto;
 import com.fumidez.portal.dto.PortalFotoDto;
 import com.fumidez.portal.dto.PortalInformeDto;
+import com.fumidez.portal.dto.PortalAgendaDto;
 import com.fumidez.portal.dto.PortalOrdenDto;
 
 import com.fumidez.storage.StorageService;
@@ -89,6 +92,8 @@ public class PortalClienteRest {
 
     private final FacturaArchivoRepository facturaArchivoRepository;
 
+    private final AgendaTrabajoRepository agendaTrabajoRepository;
+
     @Value("${app.storage.legacy-invoice-root:../Factura/uploads/facturas}")
     private String legacyInvoiceRoot;
 
@@ -142,6 +147,71 @@ public class PortalClienteRest {
 
         return ResponseEntity.ok(
                 ordenes
+        );
+    }
+
+
+    // =========================================================
+    // TRABAJOS AGENDADOS (CALENDARIO)
+    // =========================================================
+
+    /*
+     * Devuelve los trabajos agendados en el calendario
+     * para el cliente autenticado, incluso si todavía
+     * no se ha generado la orden de trabajo.
+     */
+    @GetMapping("/agenda")
+    public ResponseEntity<?> misAgendamientos(
+            Authentication authentication
+    ) {
+
+        Usuario usuario =
+                obtenerUsuarioCliente(authentication);
+
+        if (usuario == null) {
+
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body(
+                            "Usuario CLIENTE no autorizado"
+                    );
+        }
+
+
+        List<PortalAgendaDto> trabajos =
+                agendaTrabajoRepository
+                        .findByClienteId(
+                                usuario.getClienteId()
+                        )
+                        .stream()
+                        .filter(agenda ->
+                                agenda.getEstado()
+                                        != com.fumidez.OrdenTrabajo.enums.EstadoAgenda.CANCELADO
+                        )
+                        .sorted(
+                                java.util.Comparator
+                                        .comparing(AgendaTrabajo::getFecha)
+                                        .thenComparing(AgendaTrabajo::getHoraInicio)
+                        )
+                        .map(agenda ->
+                                new PortalAgendaDto(
+                                        agenda.getId(),
+                                        agenda.getFecha(),
+                                        agenda.getHoraInicio(),
+                                        agenda.getHoraFin(),
+                                        agenda.getTitulo(),
+                                        agenda.getDescripcion(),
+                                        agenda.getEstado() != null
+                                                ? agenda.getEstado().name()
+                                                : null,
+                                        agenda.getOrdenTrabajoId()
+                                )
+                        )
+                        .toList();
+
+
+        return ResponseEntity.ok(
+                trabajos
         );
     }
 
@@ -1304,4 +1374,5 @@ public class PortalClienteRest {
                 ""
         );
     }
+
 }
