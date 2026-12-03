@@ -10,6 +10,7 @@ import com.fumidez.informe.dto.OrdenDto;
 import com.fumidez.informe.dto.UsuarioDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @RequiredArgsConstructor
@@ -21,6 +22,7 @@ public class LocalInformeOrdenClient implements OrdenRestClient {
     private final ObjectMapper objectMapper;
 
     @Override
+    @Transactional(readOnly = true)
     public OrdenDto findById(Integer id) {
 
         return ordenRepository.findById(id)
