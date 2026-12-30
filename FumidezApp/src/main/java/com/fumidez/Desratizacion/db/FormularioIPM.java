@@ -19,7 +19,8 @@ public class FormularioIPM {
     private String consumo;
     private String ubicacion;
     private String observaciones;
-    private Boolean reemplazoPegaCebo;
+    private Boolean reemplazoPega;
+    private Boolean reemplazoCebo;
     private String csp;
 
     private Integer informeId;

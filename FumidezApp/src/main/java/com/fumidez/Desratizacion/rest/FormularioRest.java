@@ -63,7 +63,8 @@ public class FormularioRest {
                     existingFormulario.setConsumo(formulario.getConsumo());
                     existingFormulario.setUbicacion(formulario.getUbicacion());
                     existingFormulario.setObservaciones(formulario.getObservaciones());
-                    existingFormulario.setReemplazoPegaCebo(formulario.getReemplazoPegaCebo());
+                    existingFormulario.setReemplazoPega(formulario.getReemplazoPega());
+                    existingFormulario.setReemplazoCebo(formulario.getReemplazoCebo());
                     existingFormulario.setCsp(formulario.getCsp());
                     formularioRepository.save(existingFormulario);
                     return ResponseEntity.ok("Orden actualizada con éxito");
