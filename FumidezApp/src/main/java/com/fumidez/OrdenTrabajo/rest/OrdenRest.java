@@ -526,6 +526,25 @@ public class OrdenRest {
 
 
         // =====================================================
+        // 4.5 ASIGNAR NÚMERO DE ORDEN AUTOMÁTICO
+        // =====================================================
+        // Numeración continua gestionada por el sistema: se
+        // toma el máximo numérico existente y se suma 1. Lo que
+        // venga en el body se ignora; la secuencia arranca en 1
+        // cuando la base está vacía.
+
+        Integer maxNumeroOrden =
+                ordenRepository.findMaxNumeroOrdenNumerico();
+
+        int siguienteNumero =
+                (maxNumeroOrden == null ? 0 : maxNumeroOrden) + 1;
+
+        ordenTrabajo.setNumeroOrden(
+                String.valueOf(siguienteNumero)
+        );
+
+
+        // =====================================================
         // 5. GUARDAR ORDEN
         // =====================================================
 
